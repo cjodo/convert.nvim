@@ -51,6 +51,11 @@ vim.cmd("ConvertFindCurrent")
 pick(2) -- rgb, hex, hsl
 eq("rgb -> hsl", { "b { color: hsl(0, 0%, 100%); }" }, lines())
 
+set({ "c { color: rgb(255 0 0 / 50%); }" })
+vim.cmd("ConvertFindCurrent")
+pick(1) -- hex
+eq("modern rgb with alpha -> 8 digit hex", { "c { color: #FF000080; }" }, lines())
+
 -- Popup: numbers
 set({ "x = 0xff" })
 vim.cmd("ConvertFindCurrent")

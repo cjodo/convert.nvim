@@ -46,9 +46,37 @@ describe("Unit detection", function()
 		assert.is_nil(first("a0xff"))
 	end)
 
-	it("rejects hex colors that are not 3 or 6 digits", function()
-		assert.is_nil(first("#abcd"))
-		assert.is_nil(first("#abcdef12"))
+	it("accepts 3, 4, 6 and 8 digit hex colors only", function()
+		assert.are.equal("abcd", select(2, first("#abcd")))
+		assert.are.equal("abcdef12", select(2, first("#abcdef12")))
+		assert.is_nil(first("#abcde"))
+		assert.is_nil(first("#ab"))
+		assert.is_nil(first("#abcdefg"))
+	end)
+
+	it("matches modern color syntax", function()
+		local modern = {
+			{ "rgba(255, 0, 0, 0.5)", "rgb" },
+			{ "rgb(255 0 0 / 50%)", "rgb" },
+			{ "rgb(100%, 0%, 0%)", "rgb" },
+			{ "RGB(1, 2, 3)", "rgb" },
+			{ "hsla(120, 50%, 50%, .3)", "hsl" },
+			{ "hsl(120deg 50% 50%)", "hsl" },
+			{ "hsl(0.5turn, 50%, 50%)", "hsl" },
+			{ "hsl(210.5, 50.2%, 40%)", "hsl" },
+		}
+		for _, case in ipairs(modern) do
+			local unit, val = first("color: " .. case[1] .. ";")
+			assert.are.equal(case[2], unit, case[1])
+			assert.are.equal(case[1], val)
+		end
+	end)
+
+	it("rejects malformed color functions", function()
+		assert.is_nil(first("rgb(1, 2)"))
+		assert.is_nil(first("rgb(a, b, c)"))
+		assert.are_not.equal("hsl", first("hsl(1px 2% 3%)"))
+		assert.is_nil(first("rgb(var(--r), 0, 0)"))
 	end)
 
 	it("ignores unsupported units", function()
