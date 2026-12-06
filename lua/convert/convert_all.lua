@@ -2,7 +2,11 @@ local utils = require("convert.utils")
 local calculator = require("convert.calculator")
 local units = require("convert.units")
 
-local convert_all = function(bufnr, from, to)
+---@param bufnr integer
+---@param from string
+---@param to string
+---@param range? { first: integer, last: integer } 1-based inclusive line range; whole buffer when nil
+local convert_all = function(bufnr, from, to, range)
   local from_type = nil
   local to_type = nil
 
@@ -27,9 +31,11 @@ local convert_all = function(bufnr, from, to)
     return
   end
 
-  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local first = range and range.first or 1
+  local lines = vim.api.nvim_buf_get_lines(bufnr, first - 1, range and range.last or -1, false)
 
-  for row, line in ipairs(lines) do
+  for i, line in ipairs(lines) do
+    local row = first + i - 1
     local all_units = utils.find_all_units_in_line(line, row)
     if all_units ~= nil and #all_units > 0 then
       -- Work backward to avoid messing up positions

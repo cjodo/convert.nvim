@@ -2,8 +2,9 @@
 
 https://github.com/user-attachments/assets/46320296-58c1-408c-9fd5-e3ee757d9288
 
-## Dependencies
-- [nui.nvim](https://github.com/MunifTanjim/nui.nvim): UI Components
+## Requirements
+- Neovim 0.11+ (no plugin dependencies)
+- Run `:checkhealth convert` to verify your setup
 
 ## Features
 - Convert css units with one simple command
@@ -17,9 +18,6 @@ Use your favourite plugin manager
 ```lua
 return {
     'cjodo/convert.nvim',
-    dependencies = {
-        'MunifTanjim/nui.nvim'
-    },
     keys = {
         { "<leader>cn", "<cmd>ConvertFindNext<CR>", desc = "Find next convertable unit" },
         { "<leader>cc", "<cmd>ConvertFindCurrent<CR>", desc = "Find convertable unit in current line" },
@@ -32,7 +30,6 @@ return {
 ```lua
 use {
     'cjodo/convert.nvim',
-    requires = { 'MunifTanjim/nui.nvim' },
     config = function()
         require('convert').setup()
         vim.keymap.set('n', '<leader>cn', '<cmd>ConvertFindNext<CR>', { desc = 'Find next convertible unit' })
@@ -48,10 +45,21 @@ use {
 |----------------------|---------------------------------------------------------------------------|
 | :ConvertFindNext     | Finds the next convertible unit                                           |
 | :ConvertFindCurrent  | Finds the convertible unit in the current line (starting from cursor)     |
-| :ConvertAll          | Converts all instances in a buffer or visual mode selection of one unit to another of the same type (size, color)                         |
+| :[range]ConvertAll   | Converts all instances in a buffer, range, or visual mode selection of one unit to another of the same type (size, color, number) |
+
+### `<Plug>` mappings
+
+Map these instead of the commands if you prefer:
+
+```lua
+vim.keymap.set('n', '<leader>cc', '<Plug>(ConvertFindCurrent)')
+vim.keymap.set('n', '<leader>cn', '<Plug>(ConvertFindNext)')
+vim.keymap.set({ 'n', 'x' }, '<leader>ca', '<Plug>(ConvertAll)')
+```
 
 ## Usage
-You can choose you're own custom keys for the ui menu
+Calling `setup()` is optional; the commands work with the defaults below.
+You can choose your own custom keys for the ui menu. Keymap lists you pass replace the defaults for that action.
 
 ```lua
 config = function()
@@ -64,7 +72,7 @@ config = function()
             close = { "<Esc>", "<C-c>", 'qq' },
             submit = { "<CR>", "<Space>" },
         },
-        modes = { "color", "size", "numbers" } -- available conversion modes
+        modes = { "color", "size", "number" } -- available conversion modes
     })
 end
 
