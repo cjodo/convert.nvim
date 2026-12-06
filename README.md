@@ -41,11 +41,20 @@ use {
 ```
 ## Commands:
 
-| Command              | Description                                                               |
-|----------------------|---------------------------------------------------------------------------|
-| :ConvertFindNext     | Finds the next convertible unit                                           |
-| :ConvertFindCurrent  | Finds the convertible unit in the current line (starting from cursor)     |
-| :[range]ConvertAll   | Converts all instances in a buffer, range, or visual mode selection of one unit to another of the same type (size, color, number) |
+| Command                          | Description                                                                 |
+|----------------------------------|-----------------------------------------------------------------------------|
+| `:ConvertFindNext [to]`          | Finds the next line with a convertible unit                                 |
+| `:ConvertFindCurrent [to]`       | Converts the unit(s) in the current line                                    |
+| `:[range]ConvertAll [from to]`   | Converts every `from` in the buffer, range, or visual selection to `to` (same type: size, color, number) |
+
+Without arguments the commands open a menu. With arguments they convert right away,
+which makes them easy to map. Arguments tab-complete, and the second `ConvertAll`
+argument only offers units of the same type as the first.
+
+```lua
+vim.keymap.set('n', '<leader>cr', '<cmd>ConvertFindCurrent rem<CR>', { desc = 'Convert line to rem' })
+vim.keymap.set('n', '<leader>cp', '<cmd>ConvertAll px rem<CR>', { desc = 'Convert all px to rem' })
+```
 
 ### `<Plug>` mappings
 
@@ -105,9 +114,14 @@ make test-nvim  # UI end-to-end in headless Neovim
 
 | Format | Description |
 |--------|------------|
-| `rgb`  | Red-Green-Blue |
-| `hex`  | Hexadecimal color code |
-| `hsl`  | Hue-Saturation-Lightness |
+| `rgb`  | `rgb()` / `rgba()`, Red-Green-Blue |
+| `hex`  | `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` |
+| `hsl`  | `hsl()` / `hsla()`, Hue-Saturation-Lightness |
+
+Both the legacy comma syntax (`rgba(255, 0, 0, 0.5)`) and the modern space syntax
+(`rgb(255 0 0 / 50%)`) are supported, along with percentages and hue units
+(`deg`, `turn`, `rad`, `grad`). Alpha is kept, and the output uses the same
+syntax style as the input.
 
 ---
 

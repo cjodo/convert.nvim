@@ -114,6 +114,53 @@ vim.cmd("wincmd p")
 vim.wait(50)
 check("split closes on leaving", nwins() == 1, nwins())
 
+-- Command arguments (no menus)
+local notified = {}
+local orig_notify = vim.notify
+vim.notify = function(msg, level) table.insert(notified, { msg, level }) end
+
+set({ "a { margin: 16px 32px; }" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+vim.cmd("ConvertFindCurrent rem")
+check("FindCurrent {to} opens no popup", nwins() == 1)
+eq("FindCurrent {to}", { "a { margin: 1rem 2rem; }" }, lines())
+
+set({ "x", "c { color: #ff0000; }" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+vim.cmd("ConvertFindNext hsl")
+eq("FindNext {to}", { "x", "c { color: hsl(0, 100%, 50%); }" }, lines())
+
+set({ "a { margin: 16px; color: #fff; }", "b { top: 32px; }", "c { left: 48px; }" })
+vim.cmd("2,3ConvertAll px rem")
+check("ConvertAll {from} {to} opens no menu", nwins() == 1)
+eq("range ConvertAll {from} {to}", { "a { margin: 16px; color: #fff; }", "b { top: 2rem; }", "c { left: 3rem; }" }, lines())
+vim.cmd("ConvertAll hex rgb")
+eq("ConvertAll colors on a mixed line", { "a { margin: 16px; color: rgb(255, 255, 255); }", "b { top: 2rem; }", "c { left: 3rem; }" }, lines())
+
+local before = lines()
+notified = {}
+vim.cmd("ConvertFindCurrent hsl")
+vim.cmd("ConvertAll px")
+vim.cmd("ConvertAll px hsl")
+vim.cmd("ConvertAll foo rem")
+vim.cmd("ConvertAll px rem extra")
+eq("invalid arguments change nothing", before, lines())
+check("invalid arguments are reported", #notified == 5, notified)
+check("errors are ERROR level", vim.iter(notified):all(function(n) return n[2] == vim.log.levels.ERROR end), notified)
+vim.notify = orig_notify
+
+-- Completion
+local function complete(line) return vim.fn.getcompletion(line, "cmdline") end
+eq("complete first unit", { "px", "pt", "pc" }, complete("ConvertAll p"))
+eq("complete second unit by type", { "hex", "hsl" }, complete("ConvertAll rgb "))
+eq("complete with range", { "rem" }, complete("'<,'>ConvertAll px r"))
+eq("no third argument", {}, complete("ConvertAll px rem "))
+eq("find commands complete {to}", { "hex", "hsl", "hexadecimal" }, complete("ConvertFindCurrent h"))
+eq("find commands take one argument", {}, complete("ConvertFindNext px "))
+require("convert").setup({ modes = { "size" } })
+eq("completion respects modes", {}, complete("ConvertFindCurrent h"))
+require("convert").setup()
+
 vim.cmd("checkhealth convert")
 local health = table.concat(lines(), "\n")
 check("healthcheck has no errors", health:find("convert.nvim") ~= nil and not health:find("ERROR"))
