@@ -8,7 +8,7 @@ https://github.com/user-attachments/assets/46320296-58c1-408c-9fd5-e3ee757d9288
 
 ## Features
 - Convert css units with one simple command
-- Base font supported for accurate rem conversion
+- Root font size (`font-size` on `html`, `:root` or `*`) is read from the buffer for accurate rem conversion
 - Convert all in a selection or entire buffer
 
 ## Installation: 
@@ -77,6 +77,14 @@ config = function()
 end
 
 ```
+## Development
+
+```sh
+make test       # both suites
+make test-unit  # pure conversion logic, needs busted
+make test-nvim  # UI end-to-end in headless Neovim
+```
+
 ## Supported Conversions
 
 ### Size Units 📏  

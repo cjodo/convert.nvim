@@ -1,180 +1,36 @@
 local patterns = require("convert.patterns")
 local utils = require("convert.utils")
-local parsers = require("convert.parsers.base_font")
 
 local converters = {}
 
-converters['px'] = {
-	rem = function(val)
-		local base_font = parsers.base_font(utils.get_cursor_pos().row)
-		return val / base_font.size
-	end,
-	cm = function(val)
-		return val * 0.0264583333
-	end,
-	['in'] = function(val)
-		return val * 0.010417
-	end,
-	pt = function(val)
-		return val * 0.74999943307122
-	end,
-	mm = function(val)
-		return val * 0.264583333
-	end,
-	pc = function(val)
-		return val * 0.0625
-	end
+-- Size units convert through px, using CSS absolute-unit definitions
+-- (1in = 96px = 2.54cm = 72pt = 6pc). rem depends on the root font size.
+
+---@class convert.ConvertOpts
+---@field base_font? number Root font size in px used for rem (default 16)
+
+---@type table<string, fun(opts: convert.ConvertOpts): number>
+local px_per = {
+	px = function() return 1 end,
+	rem = function(opts) return opts.base_font or 16 end,
+	['in'] = function() return 96 end,
+	cm = function() return 96 / 2.54 end,
+	mm = function() return 96 / 25.4 end,
+	pt = function() return 96 / 72 end,
+	pc = function() return 96 / 6 end,
 }
 
-converters['pt'] = {
-	rem = function(val)
-		local base_font = parsers.base_font(utils.get_cursor_pos().row)
-		local px = val * (4 / 3)
-
-		return px / base_font.size
-	end,
-	cm = function(val)
-		return val * 0.0352778
-	end,
-	['in'] = function(val)
-		return val * 0.0138889
-	end,
-	px = function(val)
-		return val * (4 / 3)
-	end,
-	mm = function(val)
-		return val * 0.352778
-	end,
-	pc = function(val)
-		return val * 0.0833333
+for from in pairs(px_per) do
+	converters[from] = {}
+	for to in pairs(px_per) do
+		if from ~= to then
+			converters[from][to] = function(val, opts)
+				opts = opts or {}
+				return tonumber(val) * px_per[from](opts) / px_per[to](opts)
+			end
+		end
 	end
-}
-
-converters.pc = {
-	px = function(val)
-		return val * 16 -- 1 pica = 16 pixels (typographical points)
-	end,
-	rem = function(val)
-		local base_font = parsers.base_font(utils.get_cursor_pos().row)
-		local px = val * 16
-
-		return px / base_font.size
-	end,
-	cm = function(val)
-		return val * 0.423333 -- 1 pica = 0.423333 centimeters
-	end,
-	['in'] = function(val)
-		return val * 0.1666667 -- 1 pica = 1/6 inch
-	end,
-	pt = function(val)
-		return val * 12 -- 1 pica = 12 points
-	end,
-	mm = function(val)
-		return val * 4.23333 -- 1 pica = 4.23333 millimeters
-	end
-}
-
-converters.rem = {
-	px = function(val)
-		local base_font = parsers.base_font(utils.get_cursor_pos().row)
-
-		return val * base_font.size
-	end,
-	cm = function(val)
-		local base_font = parsers.base_font(utils.get_cursor_pos().row)
-		local px = val * base_font.size
-		return px * 0.0264583333
-	end,
-	['in'] = function(val)
-		local base_font = parsers.base_font(utils.get_cursor_pos().row)
-		local px = val * base_font.size
-		return px * 0.010417
-	end,
-	pt = function(val)
-		local base_font = parsers.base_font(utils.get_cursor_pos().row)
-		local px = val * base_font.size
-		return px * 0.74999943307122
-	end,
-	mm = function(val)
-		local base_font = parsers.base_font(utils.get_cursor_pos().row)
-		local px = val * base_font.size
-		return px * 0.264583333
-	end,
-	pc = function(val)
-		local base_font = parsers.base_font(utils.get_cursor_pos().row)
-		local px = val * base_font.size
-		return px * 0.0625
-	end
-}
-
-converters.mm = {
-	px = function(val)
-		return val * 3.7795275591
-	end,
-	rem = function(val)
-		local px = val * 3.7795275591
-		local base_font = parsers.base_font(utils.get_cursor_pos().row)
-		return px / base_font.size
-	end,
-	cm = function(val)
-		return val * 0.1
-	end,
-	['in'] = function(val)
-		return val * 0.0393701
-	end,
-	pt = function(val)
-		return val * 2.8346456693
-	end,
-	pc = function(val)
-		return val * 0.2362204724
-	end
-}
-
-converters.cm = {
-	px = function(val)
-		return val * 37.795275591
-	end,
-	rem = function(val)
-		local px = val * 37.795275591
-		local base_font = parsers.base_font(utils.get_cursor_pos().row)
-		return px / base_font.size
-	end,
-	mm = function(val)
-		return val * 10
-	end,
-	['in'] = function(val)
-		return val * 0.393701
-	end,
-	pt = function(val)
-		return val * 28.346456693
-	end,
-	pc = function(val)
-		return val * 2.3622047244
-	end
-}
-
-converters['in'] = {
-	px = function(val)
-		return val * 96 -- 1 inch = 96 pixels (CSS standard)
-	end,
-	rem = function(val)
-		local px = val * 96
-		local base_font = parsers.base_font(utils.get_cursor_pos().row)
-		return px / base_font.size
-	end,
-	cm = function(val)
-		return val * 2.54 -- 1 inch = 2.54 centimeters
-	end,
-	mm = function(val)
-		return val * 25.4 -- 1 inch = 25.4 millimeters
-	end,
-	pt = function(val)
-		return val * 72 -- 1 inch = 72 points (typographical points)
-	end,
-	pc = function(val)
-		return val * 6 -- 1 inch = 6 picas
-	end
-}
+end
 
 local function hex_to_rgb(val)
 	local str = tostring(val)
@@ -220,12 +76,12 @@ local function hsl_to_rgb(hsl)
 		b = hue2rgb(p, q, h - 1 / 3)
 	end
 
-	return string.format("rgb(%d, %d, %d)", math.floor(r * 255), math.floor(g * 255), math.floor(b * 255))
+	return string.format("rgb(%d, %d, %d)", utils.round(r * 255), utils.round(g * 255), utils.round(b * 255))
 end
 
 local function rgb_to_hex(rgb)
 	local r, g, b = rgb:match(patterns.extract.rgb_extract)
-	local hex = string.format("%02X%02X%02X", r, g, b)
+	local hex = string.format("%02X%02X%02X", tonumber(r), tonumber(g), tonumber(b))
 	return hex
 end
 
@@ -252,7 +108,7 @@ local function rgb_to_hsl(val)
 		h = h / 6
 	end
 
-	return string.format("hsl(%d, %d%%, %d%%)", h * 360, s * 100, l * 100)
+	return string.format("hsl(%d, %d%%, %d%%)", utils.round(h * 360), utils.round(s * 100), utils.round(l * 100))
 end
 
 converters.hex = {
@@ -324,9 +180,13 @@ converters.octal = {
 }
 
 
-local function convert(from, to, val)
+---@param from string
+---@param to string
+---@param val number|string
+---@param opts? convert.ConvertOpts
+local function convert(from, to, val, opts)
 	if converters[from] and converters[from][to] then
-		return converters[from][to](val)
+		return converters[from][to](val, opts)
 	else
 		error("Converter from " .. from .. " to " .. to .. " not found")
 	end

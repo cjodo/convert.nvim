@@ -1,65 +1,70 @@
 local M = {}
 
-local selectors = {
-	"body%s*{",
-	":root%s*{",
-	"%*%s*{"
+M.default_size = 16
+
+-- rem is relative to the root element, so only rules that target it count.
+local root_selectors = {
+	["html"] = true,
+	[":root"] = true,
+	["*"] = true,
 }
 
-local font_size_pattern = "font%-size:%s*([%d%.]+)([pxrem]*)"
+-- px per unit of a root font-size; relative units resolve against the
+-- browser default of 16px.
+local px_per = {
+	px = 1,
+	[""] = 1,
+	rem = M.default_size,
+	em = M.default_size,
+	["%"] = M.default_size / 100,
+	pt = 96 / 72,
+}
 
----@class base_font
----@field size integer
----@field unit string
+---@param s string
+---@return string
+local function trim(s)
+	return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
 
----returns base font in px. Parsed from body, :root, *, selectors only
----@return base_font
-M.base_font = function(cursor_row) -- if no font is found until cursor pos, then no more checks are needed
-	local bufnr = 			vim.api.nvim_get_current_buf()
-	local lines = 			vim.api.nvim_buf_get_lines(bufnr, 0, -1, true) -- All lines in current buffer
-
-	---@type base_font
-	local base_font = {
-		size = 16,
-		unit = "px"
-	}
-
-
-	local in_block = false
-	local block_content = ""
-
-	for current_row = 1, #lines, 1 do
-		local line = lines[current_row]
-
-		if current_row > cursor_row then
-			return base_font
+---@param selector_text string e.g. "html, body"
+---@return boolean
+local function targets_root(selector_text)
+	for selector in selector_text:gmatch("[^,]+") do
+		if root_selectors[trim(selector)] then
+			return true
 		end
+	end
+	return false
+end
 
-		if in_block then
-			---@type string
-			block_content = block_content .. line
-			if line:find("}") then
-				local size, unit = block_content:match(font_size_pattern)
-				if size and unit then
-					-- can't return until cursor row is reached. could be others defined below
-					base_font.size = size
-					base_font.unit = unit
-				end
-				in_block = false
-				block_content = ""
-			end
-		else
-			for _, selector in ipairs(selectors) do
-				if line:find(selector) then
-					in_block = true
-					block_content = line
-					break
+--- Root font size in px declared in CSS text; the last matching declaration
+--- wins, as in the cascade. Rules nested in at-rules (@media) are ignored.
+---@param text string
+---@return number
+M.parse = function(text)
+	text = text:gsub("/%*.-%*/", "") -- strip comments
+	local size = M.default_size
+
+	for selector, block in text:gmatch("([^{}]*)(%b{})") do
+		if targets_root(selector) then
+			for value, unit in block:gmatch("font%-size%s*:%s*([%d%.]+)%s*([%a%%]*)") do
+				local factor = px_per[unit:lower()]
+				if factor and tonumber(value) then
+					size = tonumber(value) * factor
 				end
 			end
 		end
 	end
 
-	return base_font
+	return size
+end
+
+--- Root font size in px for a buffer.
+---@param bufnr? integer default current buffer
+---@return number
+M.base_font = function(bufnr)
+	local lines = vim.api.nvim_buf_get_lines(bufnr or 0, 0, -1, false)
+	return M.parse(table.concat(lines, "\n"))
 end
 
 return M

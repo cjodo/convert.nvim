@@ -1,6 +1,6 @@
 return {
 	_all = {
-		lpath = "./lua/?.lua"
+		lpath = "./lua/?.lua;./lua/?/init.lua"
 	},
 	default = {
 		verbose = true
@@ -9,5 +9,4 @@ return {
 		ROOT = { "./tests/convert/" },
 		verbose = true
 	}
-
 }

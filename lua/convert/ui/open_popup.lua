@@ -3,6 +3,7 @@ local calculator = require("convert.calculator")
 local utils = require("convert.utils")
 local units = require("convert.units")
 local config = require("convert.config")
+local base_font = require("convert.parsers.base_font")
 
 local M = {}
 
@@ -27,6 +28,8 @@ M.open_win = function(found_units)
 		items = to_items(units.color_units)
 	elseif utils.contains(units.size_units, from_unit) then
 		items = to_items(units.size_units)
+	elseif utils.contains(units.number_units, from_unit) then
+		items = to_items(units.number_units)
 	else
 		return
 	end
@@ -48,25 +51,34 @@ M.open_win = function(found_units)
 		on_submit = function(item)
 			menu:close()
 			local to_unit = item.text
+			local opts = { base_font = base_font.base_font(bufnr) }
 
-			for i = #found_units, 1, -1 do
-				local match = found_units[i]
-				if match.unit == from_unit then
-					local converted = calculator.convert(from_unit, to_unit, tonumber(match.val))
-					vim.api.nvim_buf_set_text(
-						bufnr,
-						match.pos.row - 1,
-						match.pos.start_col - 1,
-						match.pos.row - 1,
-						match.pos.end_col,
-						{ converted }
-					)
+			-- Convert everything first so a failure leaves the line untouched.
+			local converted = {}
+			for i, match in ipairs(found_units) do
+				local ok, result = pcall(calculator.convert, from_unit, to_unit, match.val, opts)
+				if not ok then
+					vim.notify("convert.nvim: " .. tostring(result), vim.log.levels.ERROR)
+					return
 				end
+				converted[i] = result
 			end
 
-			-- Move cursor to end of last converted unit
+			-- Replace right to left so earlier columns stay valid.
+			for i = #found_units, 1, -1 do
+				local pos = found_units[i].pos
+				vim.api.nvim_buf_set_text(bufnr, pos.row - 1, pos.start_col - 1, pos.row - 1, pos.end_col, { converted[i] })
+			end
+
+			-- Cursor on the last character of the last converted value.
 			local last = found_units[#found_units]
-			vim.api.nvim_win_set_cursor(winid, { last.pos.row, last.pos.end_col + #to_unit })
+			local shift = 0
+			for i = 1, #found_units - 1 do
+				local pos = found_units[i].pos
+				shift = shift + #converted[i] - (pos.end_col - pos.start_col + 1)
+			end
+			local col = last.pos.start_col - 1 + shift + #converted[#converted] - 1
+			vim.api.nvim_win_set_cursor(winid, { last.pos.row, col })
 		end,
 	})
 

@@ -1,57 +1,79 @@
-local utils = require("lua/convert.utils")
+local utils = require("convert.utils")
 
-local rgb   = "rgb(20, 20, 20)"
-local hsl   = "hsl(200, 30%, 30%)"
-local hex   = "#feefff"
-local px    = "20px"
-local rem   = "1rem"
-local cm    = "20cm"
-local mm    = "20mm"
-local pt    = "20pt"
+---@return string|nil unit, any val
+local function first(line)
+	local found = utils.find_all_units_in_line(line, 1)
+	if found then
+		return found[1].unit, found[1].val
+	end
+end
 
-describe("Pattern matching", function()
-	it("Should Match rgb ", function()
-		assert.are.equal("rgb(20, 20, 20)", utils.match_unit(rgb).val)
-		assert.are.equal("rgb", utils.match_unit(rgb).unit)
+describe("Unit detection", function()
+	local cases = {
+		{ "rgb(20, 20, 20)", "rgb", "rgb(20, 20, 20)" },
+		{ "rgb(20,20,20)", "rgb", "rgb(20,20,20)" },
+		{ "hsl(200, 30%, 30%)", "hsl", "hsl(200, 30%, 30%)" },
+		{ "#feefff", "hex", "feefff" },
+		{ "#fff;", "hex", "fff" },
+		{ "20px", "px", 20 },
+		{ "1.5rem", "rem", 1.5 },
+		{ "20cm", "cm", 20 },
+		{ "20mm", "mm", 20 },
+		{ "20in", "in", 20 },
+		{ "20pt", "pt", 20 },
+		{ "2pc", "pc", 2 },
+		{ "0b101", "bin", "101" },
+		{ "0xff", "hexadecimal", "ff" },
+		{ "0o17", "octal", "17" },
+	}
+
+	for _, case in ipairs(cases) do
+		it("matches " .. case[1], function()
+			local unit, val = first(case[1])
+			assert.are.equal(case[2], unit)
+			assert.are.equal(case[3], val)
+		end)
+	end
+
+	it("returns nil when nothing matches", function()
+		assert.is_nil(utils.find_all_units_in_line("display: flex;", 1))
 	end)
 
-	it("Should Match hex ", function()
-		assert.are.equal("feefff", utils.match_unit(hex).val)
-		assert.are.equal("hex", utils.match_unit(hex).unit)
+	it("does not match inside words", function()
+		assert.is_nil(first("h2in: x"))
+		assert.is_nil(first("margin: auto"))
+		assert.is_nil(first("16pxs"))
+		assert.is_nil(first("a0xff"))
 	end)
 
-	it("Should Match hsl ", function()
-		assert.are.equal(hsl, utils.match_unit(hsl).val)
-		assert.are.equal("hsl", utils.match_unit(hsl).unit)
+	it("rejects hex colors that are not 3 or 6 digits", function()
+		assert.is_nil(first("#abcd"))
+		assert.is_nil(first("#abcdef12"))
 	end)
 
-	it("Should Match px ", function()
-		assert.are.equal("20", utils.match_unit(px).val)
-		assert.are.equal("px", utils.match_unit(px).unit)
+	it("ignores unsupported units", function()
+		assert.is_nil(first("1em 2ch"))
+		assert.are.equal("px", first("1em 16px"))
 	end)
 
-	it("Should Match cm ", function()
-		assert.are.equal("20", utils.match_unit(cm).val)
-		assert.are.equal("cm", utils.match_unit(cm).unit)
+	it("infers the leftmost unit", function()
+		for _ = 1, 20 do -- pairs() order must not matter
+			assert.are.equal("hex", first("border: #fff 1px solid"))
+			assert.are.equal("px", first("border: 1px solid #fff"))
+		end
 	end)
 
-	it("Should Match mm ", function()
-		assert.are.equal("20", utils.match_unit(mm).val)
-		assert.are.equal("mm", utils.match_unit(mm).unit)
+	it("returns every match of the inferred unit with positions", function()
+		local found = utils.find_all_units_in_line("margin: 16px 2rem 32px;", 7)
+		assert.are.equal(2, #found)
+		assert.are.same({ row = 7, start_col = 9, end_col = 12 }, found[1].pos)
+		assert.are.same({ row = 7, start_col = 19, end_col = 22 }, found[2].pos)
 	end)
 
-	it("Should Match in", function()
-		assert.are.equal("20", utils.match_unit("20in").val)
-		assert.are.equal("in", utils.match_unit("20in").unit)
-	end)
-
-	it("Should Match pt ", function()
-		assert.are.equal("20", utils.match_unit(pt).val)
-		assert.are.equal("pt", utils.match_unit(pt).unit)
-	end)
-
-	it("Should match rem", function()
-		assert.are.equal('1', utils.match_unit(rem).val)
-		assert.are.equal('rem', utils.match_unit(rem).unit)
+	it("find_units returns all units ordered by column", function()
+		local found = utils.find_units("a: 1px #fff 2rem", 1)
+		local units = {}
+		for _, m in ipairs(found) do table.insert(units, m.unit) end
+		assert.are.same({ "px", "hex", "rem" }, units)
 	end)
 end)

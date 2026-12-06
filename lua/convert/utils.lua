@@ -1,4 +1,16 @@
-local units = require('convert.patterns').matchers
+local patterns = require("convert.patterns")
+
+---@generic T
+---@param fn fun(v: T): boolean
+---@param list T[]
+---@return T[]
+local function filter(fn, list)
+	local out = {}
+	for _, v in ipairs(list) do
+		if fn(v) then table.insert(out, v) end
+	end
+	return out
+end
 
 local M = {}
 
@@ -17,111 +29,64 @@ end
 
 ---full matched string position
 ---@class matched_pos
----@field row integer | nil
----@field start_col integer
----@field end_col integer
+---@field row integer
+---@field start_col integer 1-based, inclusive
+---@field end_col integer 1-based, inclusive
 
 ---@class matched
 ---@field unit string
----@field val integer | string
+---@field val number|string number for size units, string otherwise
 ---@field pos matched_pos
 
---- Matches line that satisfies any matcher from convert.patterns
+local size_units = require("convert.units").size_units
+
+--- Every unit match in a line, ordered by column.
 ---@param line string
----@return matched | nil
-M.match_unit = function(line)
-	for unit, pattern in pairs(units) do
-		local s, e, val = string.find(line, pattern)
-
-		if s ~= nil and e ~= nil then
-			if unit == 'rgb' or unit == 'hsl' then
-				val = line:match(pattern)
-			end
-			---@type matched
-			return {
-				unit = unit,
-				val = val,
-				pos = {
-					row = nil,
-					start_col = s, -- start col
-					end_col = e -- end col
-				}
-			}
-		end
-	end
-	return nil
-end
-
-
----@param line string
----@param cursor_row number
----@return matched[] | nil
-M.find_all_units_in_line = function(line, cursor_row)
+---@param row integer
+---@return matched[]
+M.find_units = function(line, row)
 	local results = {}
-	local matched_unit = nil
 
-	for unit, pattern in pairs(units) do
+	for unit, pattern in pairs(patterns.matchers) do
+		local valid = patterns.validators[unit]
 		local start_pos = 1
 		while start_pos <= #line do
-			local s, e, val = string.find(line, pattern, start_pos)
+			local s, e, val = line:find(pattern, start_pos)
 			if s == nil then break end
 
-			if unit == 'rgb' or unit == 'hsl' then
-				val = line:match(pattern, start_pos)
-			end
-
-			local num_val = tonumber(val)
-			if num_val then
-				-- If this is the first unit match, set it as the inferred from_unit
-				if not matched_unit then
-					matched_unit = unit
-				end
-
-				-- Only collect matches for the same inferred unit
-				if unit == matched_unit then
-					table.insert(results, {
-						unit = unit,
-						val = num_val,
-						pos = {
-							row = cursor_row,
-							start_col = s,
-							end_col = e,
-						}
-					})
-				end
+			if not valid or valid(val) then
+				table.insert(results, {
+					unit = unit,
+					val = M.contains(size_units, unit) and tonumber(val) or val,
+					pos = { row = row, start_col = s, end_col = e },
+				})
 			end
 
 			start_pos = e + 1
 		end
+	end
 
-		if matched_unit then
-			break -- only process one unit type (inferred one)
+	table.sort(results, function(a, b)
+		if a.pos.start_col ~= b.pos.start_col then
+			return a.pos.start_col < b.pos.start_col
 		end
-	end
-
-	if #results > 0 then
-		return results
-	end
-
-	return nil
+		return a.unit < b.unit
+	end)
+	return results
 end
 
-
+--- Matches of the line's first unit (leftmost match), or nil if there are none.
+---@param line string
+---@param row integer
 ---@return matched[] | nil
-M.find_unit_in_line = function(line, cursor_row)
-	local unit = M.match_unit(line)
-	if unit then
-		return {
-			unit = unit.unit,
-			val = unit.val,
-			pos = {
-				row = cursor_row,
-				start_col = unit.pos.start_col,
-				end_col = unit.pos.end_col
-			}
-		}
+M.find_all_units_in_line = function(line, row)
+	local all = M.find_units(line, row)
+	if #all == 0 then
+		return nil
 	end
-	return nil
+
+	local unit = all[1].unit
+	return filter(function(m) return m.unit == unit end, all)
 end
 
 ---@param num number
@@ -129,6 +94,16 @@ end
 M.round = function(num, numDecimalPlaces)
 	local mult = 10 ^ (numDecimalPlaces or 0)
 	return math.floor(num * mult + 0.5) / mult
+end
+
+--- Formats a number without a trailing ".0" (Lua 5.3+ prints floats that way).
+---@param num number
+---@return string
+M.format_number = function(num)
+	if num == math.floor(num) then
+		return string.format("%d", num)
+	end
+	return (string.format("%.4f", num):gsub("0+$", ""))
 end
 
 M.contains = function(table, value)
