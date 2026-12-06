@@ -1,6 +1,7 @@
 local utils = require("convert.utils")
 local calculator = require("convert.calculator")
 local units = require("convert.units")
+local base_font = require("convert.parsers.base_font")
 
 ---@param bufnr integer
 ---@param from string
@@ -27,22 +28,30 @@ local convert_all = function(bufnr, from, to, range)
   end
 
   if from_type ~= to_type then
-    vim.notify("Cannot convert between incompatible types: " .. from_type .. " and " .. to_type, vim.log.levels.ERROR)
+    vim.notify(
+      ("convert.nvim: cannot convert between incompatible types: %s and %s"):format(tostring(from_type), tostring(to_type)),
+      vim.log.levels.ERROR
+    )
     return
   end
 
   local first = range and range.first or 1
   local lines = vim.api.nvim_buf_get_lines(bufnr, first - 1, range and range.last or -1, false)
 
+  local opts = { base_font = base_font.base_font(bufnr) }
+
+  local failed = 0
+
   for i, line in ipairs(lines) do
     local row = first + i - 1
-    local all_units = utils.find_all_units_in_line(line, row)
-    if all_units ~= nil and #all_units > 0 then
-      -- Work backward to avoid messing up positions
-      for i = #all_units, 1, -1 do
-        local found = all_units[i]
-        if found.unit == from then
-          local converted = calculator.convert(from, to, found.val)
+    -- Every unit on the line, not just the leftmost kind.
+    local all_units = utils.find_units(line, row)
+    -- Work backward to avoid messing up positions
+    for j = #all_units, 1, -1 do
+      local found = all_units[j]
+      if found.unit == from then
+        local ok, converted = pcall(calculator.convert, from, to, found.val, opts)
+        if ok then
           vim.api.nvim_buf_set_text(
             bufnr,
             found.pos.row - 1,
@@ -51,9 +60,15 @@ local convert_all = function(bufnr, from, to, range)
             found.pos.end_col,
             { converted }
           )
+        else
+          failed = failed + 1
         end
       end
     end
+  end
+
+  if failed > 0 then
+    vim.notify(("convert.nvim: %d value(s) could not be converted"):format(failed), vim.log.levels.WARN)
   end
 end
 

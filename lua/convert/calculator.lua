@@ -1,64 +1,35 @@
-local convert = require('convert.converters')
+local convert = require("convert.converters")
 local utils = require("convert.utils")
 
 local M = {}
 
+-- Text written before converted values of these units.
+local prefixes = {
+	hex = "#",
+	bin = "0b",
+	hexadecimal = "0x",
+	octal = "0o",
+}
+
+--- Converts a value and formats it as it should appear in the buffer.
 ---@param from string
 ---@param to string
 ---@param val number|string
+---@param opts? convert.ConvertOpts
 ---@return string
-M.convert = function(from, to, val)
-	if from == to then
-		if from == 'hex' then
-			return '#' .. val
-		end
+M.convert = function(from, to, val, opts)
+	local result = from == to and val or convert(from, to, val, opts)
 
-		if (from == 'rgb') then
-			return tostring(val)
-		end
-
-		if (from == "bin" or "hexadecimal" or "octal") then
-			local cases = {
-				["bin"] = function () return "0b" .. val end,
-				["hexadecimal"] = function () return "0x" .. val end,
-				["octal"] = function () return "0o" .. val end,
-			}
-
-			return tostring((cases[from])())
-		end
-
-		return val .. from
+	if to == "rgb" or to == "hsl" then
+		return tostring(result)
 	end
 
-	local round = 0
-
-	if to ~= 'px' then
-		round = 2
+	if prefixes[to] then
+		return prefixes[to] .. result
 	end
 
-	local result = convert(from, to, val)
-
-	if to == 'rgb' or to == 'hsl' then
-		return result
-	end
-
-	if to == 'hex' then
-		return "#" .. result
-	end
-
-	if to == 'bin' then
-		return "0b".. result
-	end
-
-	if to == 'hexadecimal' then
-		return "0x".. result
-	end
-
-	if to == 'octal' then
-		return "0o".. result
-	end
-
-	return tostring(utils.round(result, round)) .. to
+	local decimals = to == "px" and 0 or 2
+	return utils.format_number(utils.round(tonumber(result), decimals)) .. to
 end
 
 return M

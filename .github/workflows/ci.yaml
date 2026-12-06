@@ -1,12 +1,30 @@
-name: Busted
+name: Tests
 on: [push, pull_request]
 jobs:
-  tests:
+  unit:
+    name: Busted (unit)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Run Busted
         uses: lunarmodules/busted@v2
-        with: 
+        with:
           args: --run=ciUnit
+  nvim:
+    name: Neovim ${{ matrix.version }} (e2e)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [v0.11.0, stable, nightly]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Neovim
+        uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: ${{ matrix.version }}
+      - name: Run e2e tests
+        run: make test-nvim
